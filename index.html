@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>gohelldigit.com</title>
+
+    <title>GHD Healthcare Login</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -14,155 +15,99 @@
 
 <body>
 
-<main class="login-shell">
 
-    <!-- LEFT LOGIN SECTION -->
-    <section class="form-panel">
+<section class="login-section" id="login">
+    <div class="login-container">
 
-        <div class="form-inner">
+        <div class="login-info">
+            <img src="img/ghd.jpeg" alt="GHD Logo">
 
-            <a class="brand" href="#">
-                <span class="brand-mark">gh</span>
-                <span class="brand-name">go hell digit</span>
-            </a>
+            <h2>Welcome Back!</h2>
 
-            <header class="welcome">
-                <h1>Welcome back</h1>
-                <p>Sign in to your clinic dashboard</p>
-            </header>
+            <p>
+                Sign in to your GoHealthDigit account
+                and manage your healthcare business.
+            </p>
 
-            <form id="loginForm" novalidate>
+            <div class="login-features">
+                <p>✓ Secure Account Access</p>
+                <p>✓ Patient Management</p>
+                <p>✓ Business Dashboard</p>
+                <p>✓ Healthcare Services</p>
+            </div>
+        </div>
 
-                <div class="field">
-                    <label for="mobile">Mobile Number</label>
+        <div class="login-box">
 
-                    <div class="input-wrap">
-                        <span>☎</span>
+            <h2>Sign In</h2>
+            <p>Enter your login details below.</p>
 
-                        <input
-                            type="tel"
-                            id="mobile"
-                            placeholder="Enter your mobile number"
-                            maxlength="10"
-                        >
-                    </div>
+            <form id="loginForm">
 
-                    <small class="error" id="mobileError"></small>
+                <label>Mobile Number</label>
+
+                <div class="login-input">
+                    <span>☎</span>
+                    <input
+                        type="tel"
+                        id="mobile"
+                        placeholder="Enter mobile number"
+                        maxlength="10"
+                        required
+                    >
                 </div>
 
-                <div class="field">
-                    <label for="password">Password</label>
+                <small id="mobileError"></small>
 
-                    <div class="input-wrap">
-                        <span>♙</span>
+                <label>Password</label>
 
-                        <input
-                            type="password"
-                            id="password"
-                            placeholder="Enter your password"
-                        >
+                <div class="login-input">
+                    <span>🔒</span>
 
-                        <button
-                            type="button"
-                            id="togglePassword"
-                            class="toggle-password"
-                        >◎</button>
-                    </div>
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="Enter your password"
+                        required
+                    >
 
-                    <small class="error" id="passwordError"></small>
+                    <button
+                        type="button"
+                        id="showPassword"
+                    >Show</button>
                 </div>
 
-                <div class="forgot-row">
-                    <button type="button" id="forgotButton">
+                <small id="passwordError"></small>
+
+                <div class="login-options">
+
+                    <label class="remember">
+                        <input type="checkbox" id="remember">
+                        Remember Me
+                    </label>
+
+                    <button
+                        type="button"
+                        id="forgotPassword"
+                    >
                         Forgot Password?
                     </button>
+
                 </div>
 
-                <button type="submit" class="submit-button" id="signInButton">
+                <button type="submit" class="login-btn">
                     Sign In
                 </button>
 
-                <p id="formMessage" class="form-message"></p>
+                <p id="loginMessage"></p>
 
             </form>
 
-            <footer class="copyright">
-                ©2026 gohelldigit solutions pvt ltd. All rights reserved.
-            </footer>
-
         </div>
-    </section>
 
+    </div>
+</section>
 
-    <!-- RIGHT PROMOTION SECTION -->
-    <aside class="promo-panel">
-
-        <div class="promo-content">
-
-            <div class="eyebrow">
-                go hell digit <span>Solutions</span>
-            </div>
-
-            <h2>
-                Your patients deserve
-                <br>
-                <span>the best smile.</span>
-            </h2>
-
-            <p>
-                Intelligent clinic management trusted by dental
-                professionals across 750+ clinics in 55 cities.
-            </p>
-
-            <div class="feature-pills">
-                <span>Patient Records</span>
-                <span>Appointments</span>
-                <span>Treatments</span>
-                <span>Billing</span>
-            </div>
-
-            <div class="trusted">
-                TRUSTED BY 750+ CLINICS NATIONWIDE
-            </div>
-
-        </div>
-    </aside>
-
-</main>
-
-
-<!-- FORGOT PASSWORD MODAL -->
-<dialog id="forgotModal" class="modal">
-
-    <form id="resetForm" class="modal-card">
-
-        <button type="button" class="modal-close"
-                id="closeModal">×</button>
-
-        <h2>Reset your password</h2>
-
-        <p>Enter your registered mobile number.</p>
-
-        <label for="resetMobile">Mobile Number</label>
-
-        <input
-            type="tel"
-            id="resetMobile"
-            maxlength="10"
-            placeholder="Enter mobile number"
-        >
-
-        <small class="error" id="resetError"></small>
-
-        <button type="submit" class="submit-button">
-            Continue
-        </button>
-
-        <p id="resetMessage"></p>
-
-    </form>
-
-</dialog>
 
 <script src="script.js"></script>
 
