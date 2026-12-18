@@ -1,0 +1,170 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>gohelldigit.com</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<main class="login-shell">
+
+    <!-- LEFT LOGIN SECTION -->
+    <section class="form-panel">
+
+        <div class="form-inner">
+
+            <a class="brand" href="#">
+                <span class="brand-mark">gh</span>
+                <span class="brand-name">go hell digit</span>
+            </a>
+
+            <header class="welcome">
+                <h1>Welcome back</h1>
+                <p>Sign in to your clinic dashboard</p>
+            </header>
+
+            <form id="loginForm" novalidate>
+
+                <div class="field">
+                    <label for="mobile">Mobile Number</label>
+
+                    <div class="input-wrap">
+                        <span>☎</span>
+
+                        <input
+                            type="tel"
+                            id="mobile"
+                            placeholder="Enter your mobile number"
+                            maxlength="10"
+                        >
+                    </div>
+
+                    <small class="error" id="mobileError"></small>
+                </div>
+
+                <div class="field">
+                    <label for="password">Password</label>
+
+                    <div class="input-wrap">
+                        <span>♙</span>
+
+                        <input
+                            type="password"
+                            id="password"
+                            placeholder="Enter your password"
+                        >
+
+                        <button
+                            type="button"
+                            id="togglePassword"
+                            class="toggle-password"
+                        >◎</button>
+                    </div>
+
+                    <small class="error" id="passwordError"></small>
+                </div>
+
+                <div class="forgot-row">
+                    <button type="button" id="forgotButton">
+                        Forgot Password?
+                    </button>
+                </div>
+
+                <button type="submit" class="submit-button" id="signInButton">
+                    Sign In
+                </button>
+
+                <p id="formMessage" class="form-message"></p>
+
+            </form>
+
+            <footer class="copyright">
+                ©2026 OroGlee solutions pvt ltd. All rights reserved.
+            </footer>
+
+        </div>
+    </section>
+
+
+    <!-- RIGHT PROMOTION SECTION -->
+    <aside class="promo-panel">
+
+        <div class="promo-content">
+
+            <div class="eyebrow">
+                OroGlee <span>Solutions</span>
+            </div>
+
+            <h2>
+                Your patients deserve
+                <br>
+                <span>the best smile.</span>
+            </h2>
+
+            <p>
+                Intelligent clinic management trusted by dental
+                professionals across 750+ clinics in 55 cities.
+            </p>
+
+            <div class="feature-pills">
+                <span>Patient Records</span>
+                <span>Appointments</span>
+                <span>Treatments</span>
+                <span>Billing</span>
+            </div>
+
+            <div class="trusted">
+                TRUSTED BY 750+ CLINICS NATIONWIDE
+            </div>
+
+        </div>
+    </aside>
+
+</main>
+
+
+<!-- FORGOT PASSWORD MODAL -->
+<dialog id="forgotModal" class="modal">
+
+    <form id="resetForm" class="modal-card">
+
+        <button type="button" class="modal-close"
+                id="closeModal">×</button>
+
+        <h2>Reset your password</h2>
+
+        <p>Enter your registered mobile number.</p>
+
+        <label for="resetMobile">Mobile Number</label>
+
+        <input
+            type="tel"
+            id="resetMobile"
+            maxlength="10"
+            placeholder="Enter mobile number"
+        >
+
+        <small class="error" id="resetError"></small>
+
+        <button type="submit" class="submit-button">
+            Continue
+        </button>
+
+        <p id="resetMessage"></p>
+
+    </form>
+
+</dialog>
+
+<script src="script.js"></script>
+
+</body>
+</html>
