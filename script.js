@@ -1,1368 +1,639 @@
 
-"use strict";
+const DB = {
+  clinics: "ghd_clinics",
+  appointments: "ghd_appointments",
+  staff: "ghd_staff",
+  tasks: "ghd_tasks",
+  leads: "ghd_leads",
+  patients: "ghd_patients",
+  expenses: "ghd_expenses",
+  reviews: "ghd_reviews",
+  features: "ghd_features",
+  settings: "ghd_settings",
+  activity: "ghd_activity"
+};
 
-// ======================================
-// GHD HEALTHCARE MANAGEMENT SYSTEM
-// ======================================
+const defaults = {
+  theme: "light",
+  color: "#2563eb",
+  compact: false,
+  lock: false,
+  password: "",
+  name: "Admin",
+  mobile: "",
+  notifications: true,
+  language: "English"
+};
 
-const $ = (selector, root = document) =>
-  root.querySelector(selector);
+let settings = load(DB.settings, defaults);
+let currentPage = "dashboard";
 
-const $$ = (selector, root = document) =>
-  [...root.querySelectorAll(selector)];
-
-
-// ======================================
-// SAMPLE CLINIC DATA
-// ======================================
-
-const clinics = [
-  {
-    id: 1,
-    name: "AV's Happydent Dental & Orthodontic Care",
-    area: "Balkampet",
-    address: "7-1-216/5, 1st Floor, Yellamma Temple Road, Balkampet, Hyderabad - 500016",
-    phone: "",
-    status: "hot",
-    lat: 17.4437,
-    lng: 78.4502
-  },
-  {
-    id: 2,
-    name: "Dr. Kavitha's Dental Clinic",
-    area: "Banjara Hills",
-    address: "Road No. 12, Banjara Hills, Hyderabad, Telangana",
-    phone: "",
-    status: "cold",
-    lat: 17.4156,
-    lng: 78.4347
-  },
-  {
-    id: 3,
-    name: "Cognident Psychiatry and Dental Clinic",
-    area: "Madhapur",
-    address: "5th Floor, Krishna Towers, 100 Feet Road, Madhapur, Hyderabad - 500081",
-    phone: "9014576023",
-    email: "info.cognident@gmail.com",
-    status: "hot",
-    lat: 17.4485,
-    lng: 78.3915
-  },
-  {
-    id: 4,
-    name: "Apex Dental Clinic",
-    area: "Kondapur",
-    address: "SMR Vinay Iconia, Kondapur, Hyderabad, Telangana",
-    phone: "",
-    status: "cold",
-    lat: 17.4612,
-    lng: 78.3657
-  },
-  {
-    id: 5,
-    name: "Smile Care Dental Studio",
-    area: "Secunderabad",
-    address: "Clock Tower Road, Secunderabad, Hyderabad",
-    phone: "",
-    status: "warm",
-    lat: 17.4399,
-    lng: 78.4983
-  },
-  {
-    id: 6,
-    name: "Pearl Dental Implant Centre",
-    area: "Banjara Hills",
-    address: "Road No. 3, Banjara Hills, Hyderabad",
-    phone: "",
-    status: "warm",
-    lat: 17.4210,
-    lng: 78.4480
-  },
-  {
-    id: 7,
-    name: "City Dental Care",
-    area: "Abids",
-    address: "Abids, Hyderabad, Telangana",
-    phone: "",
-    status: "not-interested",
-    lat: 17.3895,
-    lng: 78.4760
-  },
-  {
-    id: 8,
-    name: "Bright Smile Multispeciality Clinic",
-    area: "Madhapur",
-    address: "Hitech City Road, Madhapur, Hyderabad",
-    phone: "",
-    status: "cold",
-    lat: 17.4440,
-    lng: 78.3820
+function load(key, fallback = []) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
   }
+}
+
+function save(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+function rows(key) {
+  return load(key, []);
+}
+
+const modules = [
+  ["clinics","Clinic Management","hospital","Manage clinic records"],
+  ["doctors","Doctor Management","user-doctor","Doctor details"],
+  ["patients","Patient Management","hospital-user","Patient records"],
+  ["appointments","Appointments","calendar-check","Manage appointments"],
+  ["staff","Staff Management","users","Manage staff"],
+  ["visits","Daily Visit Planner","route","Plan daily visits"],
+  ["reviews","Clinic Reviews","star","Clinic feedback"],
+  ["map","World Map","map-location-dot","Clinic locations"],
+  ["leads","Lead Management","bullseye","Manage leads"],
+  ["tasks","Tasks & Reminders","list-check","Manage tasks"],
+  ["expenses","Expenses","wallet","Manage expenses"],
+  ["documents","Documents","folder-open","Document manager"],
+  ["reports","Reports & Analytics","chart-line","Business reports"],
+  ["activity","Activity Log","clock-rotate-left","System activity"],
+  ["backup","Backup & Restore","database","Manage backups"],
+  ["notifications","Notifications","bell","Your notifications"]
 ];
 
+let enabled = load(DB.features, modules.map(m => m[0]));
+if (!localStorage.getItem(DB.features)) save(DB.features, enabled);
 
-// ======================================
-// APPLICATION STATE
-// ======================================
+function logActivity(action) {
+  const history = rows(DB.activity);
+  history.unshift({ action, date: new Date().toLocaleString() });
+  save(DB.activity, history.slice(0, 300));
+}
 
-let planned = new Set(
-  JSON.parse(localStorage.getItem("ghdPlan") || "[]")
-);
+function toast(message) {
+  const el = document.getElementById("toast");
+  el.textContent = message;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2500);
+}
 
-let reviews = JSON.parse(
-  localStorage.getItem("ghdReviews") || "[]"
-);
-
-let selectedDate = new Date();
-
-let calendarMonth = new Date(
-  selectedDate.getFullYear(),
-  selectedDate.getMonth(),
-  1
-);
-
-let activePage = "dashboard";
-
-let maps = {};
-
-let toastTimer;
-
-
-// ======================================
-// SAVE LOCAL DATA
-// ======================================
-
-function saveData() {
-
-  localStorage.setItem(
-    "ghdPlan",
-    JSON.stringify([...planned])
+function applySettings() {
+  document.body.classList.toggle("dark", settings.theme === "dark");
+  document.body.classList.toggle("compact", settings.compact);
+  document.documentElement.style.setProperty("--primary", settings.color);
+  document.documentElement.style.setProperty(
+    "--primary-light", settings.color + "20"
   );
-
-  localStorage.setItem(
-    "ghdReviews",
-    JSON.stringify(reviews)
-  );
-
 }
 
-
-// ======================================
-// NOTIFICATION
-// ======================================
-
-function showToast(message) {
-
-  const toast = $("#toast");
-
-  toast.textContent = message;
-
-  toast.classList.add("show");
-
-  clearTimeout(toastTimer);
-
-  toastTimer = setTimeout(() => {
-
-    toast.classList.remove("show");
-
-  }, 2500);
-
-}
-
-
-// ======================================
-// STATUS LABEL
-// ======================================
-
-function statusName(status) {
-
-  const labels = {
-    hot: "Hot",
-    warm: "Warm",
-    cold: "Cold",
-    "not-interested": "Not Interested"
-  };
-
-  return labels[status] || status;
-
-}
-
-
-// ======================================
-// DASHBOARD STATISTICS
-// ======================================
-
-function renderStats() {
-
-  $("#statClinics").textContent = clinics.length;
-
-  $("#statPlanned").textContent = planned.size;
-
-  $("#statHot").textContent =
-    clinics.filter(c => c.status === "hot").length;
-
-  $("#statReviews").textContent = reviews.length;
-
-  $("#planTotal").textContent = planned.size;
-
-}
-
-
-// ======================================
-// CLINIC CARD
-// ======================================
-
-function clinicCard(c) {
-
-  const isPlanned = planned.has(c.id);
-
-  return `
-    <article class="clinic-card status-${c.status}">
-
-      <div class="clinic-top">
-
-        <div>
-
-          <h3>${c.name}</h3>
-
-          <div class="clinic-area">
-            📍 ${c.area}, Hyderabad
-          </div>
-
-        </div>
-
-        <span class="status-pill ${c.status}">
-          ${statusName(c.status)}
-        </span>
-
-      </div>
-
-      <p class="clinic-address">
-        ${c.address}
-      </p>
-
-      <div class="clinic-meta">
-
-        ${c.phone
-          ? `<span>☎ ${c.phone}</span>`
-          : ""
-        }
-
-        ${c.email
-          ? `<span>✉ ${c.email}</span>`
-          : ""
-        }
-
-      </div>
-
-      <div class="clinic-actions">
-
-        <button class="small-btn primary"
-          data-add="${c.id}">
-
-          ${isPlanned
-            ? "✓ Added to Plan"
-            : "+ Add to Daily Plan"
-          }
-
-        </button>
-
-        <button class="small-btn"
-          data-map="${c.id}">
-          View Map
-        </button>
-
-        <button class="small-btn"
-          data-directions="${c.id}">
-          Directions ↗
-        </button>
-
-      </div>
-
-    </article>
-  `;
-
-}
-
-
-// ======================================
-// CLINIC ACTIONS
-// ======================================
-
-function bindClinicActions(root = document) {
-
-  $$("[data-add]", root).forEach(button => {
-
-    button.onclick = () => {
-
-      const id = Number(button.dataset.add);
-
-      if (planned.has(id)) {
-
-        planned.delete(id);
-
-        showToast("Clinic removed from daily plan");
-
-      } else {
-
-        planned.add(id);
-
-        showToast("Clinic added to daily plan");
-
-      }
-
-      saveData();
-
-      renderAll();
-
-    };
-
-  });
-
-
-  $$("[data-map]", root).forEach(button => {
-
-    button.onclick = () => {
-
-      const clinic = clinics.find(
-        c => c.id === Number(button.dataset.map)
-      );
-
-      navigate("find");
-
-      setTimeout(() => {
-
-        maps.clinicMap?.setView(
-          [clinic.lat, clinic.lng],
-          16
-        );
-
-      }, 350);
-
-    };
-
-  });
-
-
-  $$("[data-directions]", root).forEach(button => {
-
-    button.onclick = () => {
-
-      const clinic = clinics.find(
-        c => c.id === Number(button.dataset.directions)
-      );
-
-      const url =
-        "https://www.google.com/maps/dir/?api=1" +
-        `&destination=${clinic.lat},${clinic.lng}`;
-
-      window.open(url, "_blank", "noopener");
-
-    };
-
-  });
-
-}
-
-
-// ======================================
-// CLINIC SEARCH AND FILTER
-// ======================================
-
-function renderClinics() {
-
-  const q = ($("#clinicSearch").value || "")
-    .trim()
-    .toLowerCase();
-
-  const status = $("#statusFilter").value;
-
-  const area = $("#areaFilter").value;
-
-  const found = clinics.filter(c => {
-
-    const searchText = [
-      c.name,
-      c.area,
-      c.address,
-      c.phone
-    ].join(" ").toLowerCase();
-
-    const searchMatch = searchText.includes(q);
-
-    const statusMatch =
-      status === "all" || c.status === status;
-
-    const areaMatch =
-      area === "all" || c.area === area;
-
-    return searchMatch && statusMatch && areaMatch;
-
-  });
-
-  $("#clinicList").innerHTML = found.length
-
-    ? found.map(clinicCard).join("")
-
-    : `<div class="empty-state">
-        No clinics found.
-       </div>`;
-
-  $("#resultCount").textContent =
-    `${found.length} Clinics`;
-
-  $("#resultsSub").textContent =
-    `Showing ${found.length} matching clinics`;
-
-  bindClinicActions($("#clinicList"));
-
-}
-
-
-// ======================================
-// AREA FILTER OPTIONS
-// ======================================
-
-function setupAreaFilter() {
-
-  const select = $("#areaFilter");
-
-  const areas = [
-    ...new Set(clinics.map(c => c.area))
-  ].sort();
-
-  select.innerHTML = `
-    <option value="all">All Areas</option>
-
-    ${areas.map(area => `
-      <option value="${area}">${area}</option>
-    `).join("")}
-  `;
-
-}
-
-
-// ======================================
-// DAILY PLAN
-// ======================================
-
-function renderDaily() {
-
-  const list = clinics.filter(
-    c => planned.has(c.id)
-  );
-
-  $("#dailyList").innerHTML = list.length
-
-    ? list.map(clinicCard).join("")
-
-    : `
-      <div class="empty-state">
-        Your daily plan is empty.
-        Add clinics from Find Clinics.
-      </div>
-    `;
-
-  bindClinicActions($("#dailyList"));
-
-  renderStats();
-
-}
-
-
-// ======================================
-// REVIEW SYSTEM
-// ======================================
-
-function renderReviews() {
-
-  $("#reviewClinic").innerHTML = clinics.map(c => `
-    <option value="${c.id}">
-      ${c.name}
-    </option>
-  `).join("");
-
-  $("#reviewList").innerHTML = reviews.length
-
-    ? reviews.slice().reverse().map(r => `
-
-      <article class="review-item">
-
-        <b>${r.name}</b>
-
-        <span class="status-pill ${r.status}">
-          ${statusName(r.status)}
-        </span>
-
-        <p>${r.text}</p>
-
-        <small>${r.date}</small>
-
-      </article>
-
-    `).join("")
-
-    : `
-      <div class="empty-state">
-        No reviews saved yet.
-      </div>
-    `;
-
-}
-
-
-// ======================================
-// HOT CLINICS
-// ======================================
-
-function renderHot() {
-
-  const list = clinics.filter(
-    c => c.status === "hot"
-  );
-
-  $("#hotList").innerHTML = list.length
-
-    ? list.map(clinicCard).join("")
-
-    : `<div class="empty-state">
-        No hot clinics available.
-       </div>`;
-
-  bindClinicActions($("#hotList"));
-
-}
-
-
-// ======================================
-// NEARBY CLINICS
-// ======================================
-
-function renderNearby() {
-
-  $("#nearbyList").innerHTML =
-    clinics.map(clinicCard).join("");
-
-  bindClinicActions($("#nearbyList"));
-
-}
-
-
-// ======================================
-// COVERED AREAS
-// ======================================
-
-function renderAreas() {
-
-  const areas = [
-    ...new Set(clinics.map(c => c.area))
-  ];
-
-  $("#areaGrid").innerHTML = areas.map(area => `
-
-    <button class="area-card" data-area="${area}">
-
-      <b>${area}</b>
-
-      <small>
-        ${
-          clinics.filter(c => c.area === area).length
-        } clinics · View clinics →
-      </small>
-
-    </button>
-
-  `).join("");
-
-
-  $$("[data-area]", $("#areaGrid")).forEach(button => {
-
-    button.onclick = () => {
-
-      navigate("find");
-
-      $("#areaFilter").value = button.dataset.area;
-
-      renderClinics();
-
-    };
-
-  });
-
-}
-
-
-// ======================================
-// CALENDAR
-// ======================================
-
-function renderCalendar() {
-
-  const year = calendarMonth.getFullYear();
-
-  const month = calendarMonth.getMonth();
-
-  $("#calendarTitle").textContent =
-    calendarMonth.toLocaleDateString("en-US", {
-      month: "long",
-      year: "numeric"
-    });
-
-  const firstDay = new Date(
-    year,
-    month,
-    1
-  ).getDay();
-
-  const totalDays = new Date(
-    year,
-    month + 1,
-    0
-  ).getDate();
-
-  let html = "";
-
-  for (let i = 0; i < firstDay; i++) {
-
-    html += `
-      <div class="calendar-day empty"></div>
-    `;
-
+function login() {
+  const mobile = document.getElementById("loginMobile").value.trim();
+  const password = document.getElementById("loginPassword").value;
+
+  if (!/^[0-9]{10}$/.test(mobile)) {
+    alert("Please enter a valid 10 digit mobile number");
+    return;
+  }
+  if (!password) {
+    alert("Please enter password");
+    return;
   }
 
-  for (let day = 1; day <= totalDays; day++) {
-
-    const date = new Date(year, month, day);
-
-    const selected =
-      date.toDateString() ===
-      selectedDate.toDateString();
-
-    const today =
-      date.toDateString() ===
-      new Date().toDateString();
-
-    const count = (day * 7 + year) % 13;
-
-    const color =
-      count % 4 === 0
-        ? "hot"
-        : count % 3 === 0
-          ? "warm"
-          : "cold";
-
-    html += `
-
-      <button
-        class="calendar-day
-          ${selected ? "selected" : ""}
-          ${today ? "today" : ""}"
-        data-day="${day}">
-
-        <strong>${day}</strong>
-
-        <div class="day-dots">
-
-          <i class="${color}-dot"></i>
-
-          <i class="cold-dot"></i>
-
-        </div>
-
-        <small>${count ? "+" + count : ""}</small>
-
-      </button>
-
-    `;
-
+  if (settings.password && password !== settings.password) {
+    alert("Incorrect password");
+    return;
   }
 
-  $("#calendarGrid").innerHTML = html;
-
-
-  $$("[data-day]", $("#calendarGrid"))
-    .forEach(button => {
-
-      button.onclick = () => {
-
-        selectedDate = new Date(
-          year,
-          month,
-          Number(button.dataset.day)
-        );
-
-        renderCalendar();
-
-      };
-
-    });
-
-
-  $("#selectedDateText").textContent =
-    "Selected: " +
-    selectedDate.toLocaleDateString("en-IN", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric"
-    });
-
-  $("#planDate").textContent =
-    selectedDate.toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short"
-    });
-
+  settings.mobile = mobile;
+  settings.name = settings.name || "Admin";
+  save(DB.settings, settings);
+  openApp();
 }
 
+function openApp() {
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("staffName").textContent = settings.name;
+  applySettings();
+  renderNav();
+  navigate("dashboard");
+}
 
-// ======================================
-// MAP SYSTEM
-// ======================================
+function logout() {
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("loginScreen").classList.remove("hidden");
+  document.getElementById("loginPassword").value = "";
+}
 
-function initMap(id, center, zoom) {
+function toggleSidebar() {
+  const side = document.getElementById("sidebar");
+  if (window.innerWidth <= 700) {
+    side.classList.toggle("open");
+  } else {
+    settings.compact = !settings.compact;
+    save(DB.settings, settings);
+    applySettings();
+  }
+}
 
-  if (!window.L || maps[id]) return;
+function toggleTheme() {
+  settings.theme = settings.theme === "dark" ? "light" : "dark";
+  save(DB.settings, settings);
+  applySettings();
+  toast("Theme updated");
+}
 
-  const element = document.getElementById(id);
-
-  if (!element) return;
-
-  const map = L.map(id).setView(
-    center,
-    zoom
-  );
-
-  L.tileLayer(
-    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-    {
-      maxZoom: 19,
-
-      attribution:
-        '&copy; OpenStreetMap contributors'
-    }
-  ).addTo(map);
-
-
-  clinics.forEach(c => {
-
-    const marker = L.marker([
-      c.lat,
-      c.lng
-    ]).addTo(map);
-
-    marker.bindPopup(`
-
-      <strong>${c.name}</strong>
-
-      <p>${c.area}</p>
-
-      <button onclick="window.addClinicFromMap(${c.id})">
-        Add to Daily Plan
-      </button>
-
-    `);
-
+function renderNav() {
+  document.querySelectorAll(".nav-item[data-page]").forEach(btn => {
+    const page = btn.dataset.page;
+    btn.classList.toggle(
+      "hidden",
+      page !== "dashboard" && page !== "settings" && !enabled.includes(page)
+    );
   });
-
-  maps[id] = map;
-
 }
-
-
-// ======================================
-// INITIALIZE ALL MAPS
-// ======================================
-
-function initMaps() {
-
-  initMap(
-    "clinicMap",
-    [17.435, 78.43],
-    11
-  );
-
-  initMap(
-    "nearbyMap",
-    [17.435, 78.43],
-    11
-  );
-
-  initMap(
-    "areasMap",
-    [20, 0],
-    2
-  );
-
-}
-
-
-// ======================================
-// ADD CLINIC FROM MAP
-// ======================================
-
-window.addClinicFromMap = function(id) {
-
-  planned.add(Number(id));
-
-  saveData();
-
-  renderAll();
-
-  showToast("Clinic added to daily plan");
-
-};
-
-
-// ======================================
-// WORLD MAP
-// ======================================
-
-function worldMap() {
-
-  window.open(
-    "https://www.openstreetmap.org/#map=2/20/0",
-    "_blank",
-    "noopener"
-  );
-
-}
-
-
-// ======================================
-// PAGE NAVIGATION
-// ======================================
 
 function navigate(page) {
+  currentPage = page;
+  const module = modules.find(m => m[0] === page);
+  const title = page === "dashboard" ? "Dashboard" :
+    page === "settings" ? "Settings" :
+    page === "notifications" ? "Notifications" :
+    (module ? module[1] : page);
 
-  if (!document.getElementById("page-" + page)) {
-    return;
+  document.getElementById("pageTitle").textContent = title;
+  document.querySelectorAll(".nav-item").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.page === page);
+  });
+
+  if (window.innerWidth <= 700) {
+    document.getElementById("sidebar").classList.remove("open");
   }
 
-  activePage = page;
-
-  $$(".page").forEach(section => {
-
-    section.classList.remove("active-page");
-
-  });
-
-  $("#page-" + page).classList.add("active-page");
-
-
-  $$("[data-page]").forEach(button => {
-
-    button.classList.toggle(
-      "active",
-      button.dataset.page === page
-    );
-
-  });
-
-
-  $$(".drawer-link").forEach(button => {
-
-    button.classList.toggle(
-      "active",
-      button.dataset.page === page
-    );
-
-  });
-
-
-  closeDrawer();
-
-
-  if (page === "find") renderClinics();
-
-  if (page === "daily") renderDaily();
-
-  if (page === "reviews") renderReviews();
-
-  if (page === "hot") renderHot();
-
-  if (page === "nearby") renderNearby();
-
-  if (page === "areas") renderAreas();
-
-
-  setTimeout(() => {
-
-    Object.values(maps).forEach(map => {
-
-      map.invalidateSize();
-
-    });
-
-  }, 250);
-
-
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth"
-  });
-
+  if (page === "dashboard") renderDashboard();
+  else if (page === "settings") renderSettings();
+  else if (page === "backup") renderBackup();
+  else if (page === "reports") renderReports();
+  else if (page === "activity") renderActivity();
+  else if (page === "notifications") renderNotifications();
+  else renderModule(page);
 }
 
-
-// ======================================
-// SIDE MENU
-// ======================================
-
-function openDrawer() {
-
-  $("#drawer").classList.add("open");
-
-  $("#drawerShade").classList.add("show");
-
-}
-
-
-function closeDrawer() {
-
-  $("#drawer").classList.remove("open");
-
-  $("#drawerShade").classList.remove("show");
-
-}
-
-
-// ======================================
-// RENDER ALL
-// ======================================
-
-function renderAll() {
-
-  renderStats();
-
-  renderCalendar();
-
-  if (activePage === "find") renderClinics();
-
-  if (activePage === "daily") renderDaily();
-
-  if (activePage === "reviews") renderReviews();
-
-  if (activePage === "hot") renderHot();
-
-  if (activePage === "nearby") renderNearby();
-
-  if (activePage === "areas") renderAreas();
-
-}
-
-
-// ======================================
-// LOGIN DEMO
-// ======================================
-
-$("#loginForm").addEventListener("submit", event => {
-
-  event.preventDefault();
-
-  const mobile = $("#mobile").value.trim();
-
-  const password = $("#password").value;
-
-
-  $("#mobileError").textContent = "";
-
-  $("#passwordError").textContent = "";
-
-
-  if (!/^[6-9]\d{9}$/.test(mobile)) {
-
-    $("#mobileError").textContent =
-      "Enter a valid 10-digit Indian mobile number.";
-
-    return;
-
-  }
-
-
-  if (password.length < 6) {
-
-    $("#passwordError").textContent =
-      "Password must contain at least 6 characters.";
-
-    return;
-
-  }
-
-
-  $("#loginView").classList.add("hidden");
-
-  $("#appView").classList.remove("hidden");
-
-
-  $("#userLabel").textContent =
-    "Staff · " + mobile.slice(-4);
-
-  $("#drawerUser").textContent =
-    "GHD Staff · " + mobile.slice(-4);
-
-
-  $("#todayBadge").textContent =
-    new Date().toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric"
-    });
-
-
-  setupAreaFilter();
-
-  renderAll();
-
-  renderReviews();
-
-  initMaps();
-
-
-  setTimeout(() => {
-
-    Object.values(maps).forEach(map => {
-
-      map.invalidateSize();
-
-    });
-
-  }, 300);
-
-
-  showToast("Welcome to GHD Healthcare");
-
+document.getElementById("navigation").addEventListener("click", e => {
+  const btn = e.target.closest("[data-page]");
+  if (btn) navigate(btn.dataset.page);
 });
 
+function renderDashboard() {
+  const total = key => rows(key).length;
 
-// ======================================
-// SHOW / HIDE PASSWORD
-// ======================================
+  document.getElementById("content").innerHTML = `
+    <div class="welcome">
+      <div>
+        <h1>Welcome back, ${escapeHTML(settings.name)} 👋</h1>
+        <p>Here is your healthcare business overview.</p>
+      </div>
+      <button class="primary-btn" onclick="navigate('clinics')">
+        <i class="fa-solid fa-plus"></i> Add New Clinic
+      </button>
+    </div>
 
-$("#togglePassword").onclick = () => {
+    <div class="stats-grid">
+      ${stat("Total Clinics",total(DB.clinics),"hospital")}
+      ${stat("Appointments",total(DB.appointments),"calendar-check")}
+      ${stat("Staff Members",total(DB.staff),"users")}
+      ${stat("Tasks",total(DB.tasks),"list-check")}
+    </div>
 
-  const password = $("#password");
+    <div class="section-heading">
+      <h3>Quick Access</h3>
+      <span class="badge">Your Workspace</span>
+    </div>
+    <div class="feature-grid">
+      ${modules.filter(m => enabled.includes(m[0])).map(m => `
+        <button class="feature-card" onclick="navigate('${m[0]}')">
+          <i class="fa-solid fa-${m[2]}"></i>
+          <b>${m[1]}</b><small>${m[3]}</small>
+        </button>
+      `).join("")}
+    </div>
 
-  password.type =
-    password.type === "password"
-      ? "text"
-      : "password";
+    <div class="section-heading">
+      <h3>Dashboard Customization</h3>
+      <button class="secondary-btn" onclick="navigate('settings')">Open Settings</button>
+    </div>
+    <div class="panel">
+      <p>Manage your website appearance, password, features and data from Settings.</p>
+      <button class="primary-btn" onclick="navigate('settings')">Customize Dashboard</button>
+    </div>
+  `;
+}
 
-  $("#togglePassword").textContent =
-    password.type === "password"
-      ? "Show"
-      : "Hide";
+function stat(name, value, icon) {
+  return `<div class="stat-card">
+    <div class="stat-top"><span class="stat-icon"><i class="fa-solid fa-${icon}"></i></span></div>
+    <h2>${value}</h2><p>${name}</p>
+  </div>`;
+}
 
-};
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[char]);
+}
 
+function renderModule(page) {
+  const module = modules.find(m => m[0] === page);
+  if (!module) return;
 
-// ======================================
-// MOBILE NUMBER INPUT
-// ======================================
+  const dataKey = {
+    clinics:DB.clinics, appointments:DB.appointments,
+    staff:DB.staff, tasks:DB.tasks, leads:DB.leads,
+    patients:DB.patients, expenses:DB.expenses, reviews:DB.reviews
+  }[page];
 
-$("#mobile").addEventListener("input", event => {
+  if (page === "map") {
+    document.getElementById("content").innerHTML = `
+      <div class="panel">
+        <h3>World Map</h3>
+        <p>Search for a clinic address to open its location on Google Maps.</p>
+        <div class="field">
+          <label>Search location</label>
+          <input id="mapSearch" placeholder="Enter city or clinic address">
+        </div>
+        <button class="primary-btn" onclick="openMap()">Open in Google Maps</button>
+      </div>
+      <div class="panel"><h3>Saved Clinic Locations</h3>
+      ${rows(DB.clinics).map(c => `<p>${escapeHTML(c.name)} – ${escapeHTML(c.address)}</p>`).join("") || "No clinics saved yet."}
+      </div>`;
+    return;
+  }
 
-  event.target.value =
-    event.target.value.replace(/\D/g, "").slice(0, 10);
+  if (page === "visits") {
+    document.getElementById("content").innerHTML = `
+      <div class="panel"><h3>Daily Visit Planner</h3>
+        <div class="field"><label>Visit Date</label><input id="visitDate" type="date"></div>
+        <div class="field"><label>Visit Notes</label><textarea id="visitNote" placeholder="Enter today's visit plan"></textarea></div>
+        <button class="primary-btn" onclick="saveVisit()">Save Visit Plan</button>
+      </div>
+      <div class="panel"><h3>Visit Plans</h3>${renderTable(rows(DB.tasks),["date","name","notes"])}</div>`;
+    return;
+  }
 
-});
+  if (!dataKey) return;
 
+  const fields = {
+    clinics:["Clinic Name","Doctor Name","Phone","Address","City","District"],
+    appointments:["Clinic Name","Doctor Name","Phone","Date","Time","Notes"],
+    staff:["Staff Name","Phone","Role","Area","Email"],
+    tasks:["Task Name","Date","Priority","Notes"],
+    leads:["Lead Name","Phone","Clinic","Status","Next Follow-up"],
+    patients:["Patient Name","Phone","Age","City","Notes"],
+    expenses:["Expense Name","Amount","Date","Category","Notes"],
+    reviews:["Clinic Name","Rating","Review","Date"]
+  }[page];
 
-// ======================================
-// FORGOT PASSWORD
-// ======================================
+  document.getElementById("content").innerHTML = `
+    <div class="welcome">
+      <div><h1>${module[1]}</h1><p>${module[3]}</p></div>
+      <button class="primary-btn" onclick="openAddForm('${page}')">
+        <i class="fa-solid fa-plus"></i> Add New
+      </button>
+    </div>
+    <div class="panel">
+      <div class="field"><label>Search Records</label>
+        <input class="search-input" id="recordSearch" placeholder="Search..." oninput="filterTable()">
+      </div>
+      <div class="table-wrap">
+        <table id="recordsTable">
+          <thead><tr>${fields.map(f=>`<th>${f}</th>`).join("")}<th>Action</th></tr></thead>
+          <tbody>${renderRecords(dataKey,fields)}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
 
-$("#forgotPassword").onclick = () => {
+function renderRecords(key, fields) {
+  const data = rows(key);
+  if (!data.length) return `<tr><td colspan="${fields.length+1}" class="empty">No records found. Click Add New.</td></tr>`;
 
-  $("#authMessage").textContent =
-    "Password recovery requires a secure OTP and backend service. Contact your administrator.";
+  return data.map((item,index) => `
+    <tr>
+      ${fields.map(f=>`<td>${escapeHTML(item[f] || "-")}</td>`).join("")}
+      <td><button class="danger-btn" onclick="deleteRecord('${key}',${index})">Delete</button></td>
+    </tr>
+  `).join("");
+}
 
-};
+function renderTable(data, fields) {
+  if (!data.length) return `<p class="empty">No records yet.</p>`;
+  return `<div class="table-wrap"><table>
+    <thead><tr>${fields.map(f=>`<th>${f}</th>`).join("")}</tr></thead>
+    <tbody>${data.map(row=>`<tr>${fields.map(f=>`<td>${escapeHTML(row[f] || "-")}</td>`).join("")}</tr>`).join("")}</tbody>
+  </table></div>`;
+}
 
+function openAddForm(page) {
+  const fieldNames = {
+    clinics:["Clinic Name","Doctor Name","Phone","Address","City","District"],
+    appointments:["Clinic Name","Doctor Name","Phone","Date","Time","Notes"],
+    staff:["Staff Name","Phone","Role","Area","Email"],
+    tasks:["Task Name","Date","Priority","Notes"],
+    leads:["Lead Name","Phone","Clinic","Status","Next Follow-up"],
+    patients:["Patient Name","Phone","Age","City","Notes"],
+    expenses:["Expense Name","Amount","Date","Category","Notes"],
+    reviews:["Clinic Name","Rating","Review","Date"]
+  }[page];
 
-// ======================================
-// LOGOUT
-// ======================================
+  document.getElementById("modalContent").innerHTML = `
+    <h2>Add New ${page}</h2>
+    <form id="recordForm">
+      ${fieldNames.map((f,i)=>`
+        <div class="field">
+          <label>${f}</label>
+          <input name="${f}" placeholder="Enter ${f}" ${i===0?"required":""}>
+        </div>`).join("")}
+      <button class="primary-btn full" type="submit">Save Record</button>
+    </form>
+  `;
+  document.getElementById("modal").classList.remove("hidden");
 
-$("#logoutBtn").onclick = () => {
+  document.getElementById("recordForm").onsubmit = e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target).entries());
+    const key = {
+      clinics:DB.clinics,appointments:DB.appointments,staff:DB.staff,
+      tasks:DB.tasks,leads:DB.leads,patients:DB.patients,
+      expenses:DB.expenses,reviews:DB.reviews
+    }[page];
+    const list = rows(key);
+    list.push(data);
+    save(key,list);
+    logActivity("Added new " + page + " record");
+    closeModal();
+    navigate(page);
+    toast("Record saved successfully");
+  };
+}
 
-  $("#appView").classList.add("hidden");
+function deleteRecord(key,index) {
+  if (!confirm("Are you sure you want to delete this record?")) return;
+  const list = rows(key);
+  list.splice(index,1);
+  save(key,list);
+  logActivity("Deleted a record");
+  navigate(currentPage);
+  toast("Record deleted");
+}
 
-  $("#loginView").classList.remove("hidden");
-
-  $("#password").value = "";
-
-  closeDrawer();
-
-  showToast("Logged out successfully");
-
-};
-
-
-// ======================================
-// MENU CONTROLS
-// ======================================
-
-$("#menuToggle").onclick = openDrawer;
-
-$("#closeDrawer").onclick = closeDrawer;
-
-$("#drawerShade").onclick = closeDrawer;
-
-
-// ======================================
-// ALL NAVIGATION BUTTONS
-// ======================================
-
-$$("[data-page]").forEach(button => {
-
-  button.addEventListener("click", () => {
-
-    navigate(button.dataset.page);
-
+function filterTable() {
+  const query = document.getElementById("recordSearch").value.toLowerCase();
+  document.querySelectorAll("#recordsTable tbody tr").forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(query) ? "" : "none";
   });
-
-});
-
-
-$("#brandHome").onclick = event => {
-
-  event.preventDefault();
-
-  navigate("dashboard");
-
-};
-
-
-// ======================================
-// DASHBOARD SEARCH
-// ======================================
-
-$("#dashboardSearch").addEventListener("input", event => {
-
-  navigate("find");
-
-  $("#clinicSearch").value = event.target.value;
-
-  renderClinics();
-
-});
-
-
-// ======================================
-// CLINIC SEARCH
-// ======================================
-
-$("#clinicSearch").addEventListener(
-  "input",
-  renderClinics
-);
-
-$("#statusFilter").addEventListener(
-  "change",
-  renderClinics
-);
-
-$("#areaFilter").addEventListener(
-  "change",
-  renderClinics
-);
-
-
-// ======================================
-// CALENDAR CONTROLS
-// ======================================
-
-$("#prevMonth").onclick = () => {
-
-  calendarMonth.setMonth(
-    calendarMonth.getMonth() - 1
-  );
-
-  renderCalendar();
-
-};
-
-
-$("#nextMonth").onclick = () => {
-
-  calendarMonth.setMonth(
-    calendarMonth.getMonth() + 1
-  );
-
-  renderCalendar();
-
-};
-
-
-// ======================================
-// CLEAR DAILY PLAN
-// ======================================
-
-$("#clearPlan").onclick = () => {
-
-  if (!confirm("Are you sure you want to clear your daily plan?")) {
-    return;
-  }
-
-  planned.clear();
-
-  saveData();
-
-  renderAll();
-
-  showToast("Daily plan cleared");
-
-};
-
-
-// ======================================
-// SAVE REVIEW
-// ======================================
-
-$("#reviewForm").onsubmit = event => {
-
-  event.preventDefault();
-
-  const clinic = clinics.find(
-    c => c.id === Number($("#reviewClinic").value)
-  );
-
-  if (!clinic) return;
-
-
-  const status = $("#reviewStatus").value;
-
-  const feedback = $("#reviewText").value.trim();
-
-  if (!feedback) return;
-
-
-  clinic.status = status;
-
-
-  reviews.push({
-
-    id: Date.now(),
-
-    name: clinic.name,
-
-    status: status,
-
-    text: feedback,
-
-    date: new Date().toLocaleString("en-IN")
-
-  });
-
-
-  saveData();
-
-  $("#reviewText").value = "";
-
-  renderReviews();
-
-  renderAll();
-
-  showToast("Review saved successfully");
-
-};
-
-
-// ======================================
-// WORLD MAP BUTTONS
-// ======================================
-
-$("#worldMapBtn").onclick = worldMap;
-
-$("#nearbyWorldMap").onclick = worldMap;
-
-$("#areasWorldMap").onclick = worldMap;
-
-
-// ======================================
-// SHOW ALL CLINICS
-// ======================================
-
-$("#showAllAreas").onclick = () => {
-
-  navigate("find");
-
-  $("#areaFilter").value = "all";
-
-  renderClinics();
-
-};
-
-
-// ======================================
-// CURRENT LOCATION
-// ======================================
-
-$("#locateMe").onclick = () => {
-
-  if (!navigator.geolocation) {
-
-    showToast("Location not supported");
-
-    return;
-
-  }
-
-
-  navigator.geolocation.getCurrentPosition(
-
-    position => {
-
-      const point = [
-        position.coords.latitude,
-        position.coords.longitude
-      ];
-
-
-      const map = maps.nearbyMap;
-
-      if (!map) return;
-
-
-      map.setView(point, 14);
-
-
-      L.marker(point)
-        .addTo(map)
-        .bindPopup("Your Current Location")
-        .openPopup();
-
-
-      showToast("Current location found");
-
-    },
-
-
-    () => {
-
-      showToast(
-        "Please allow location access in browser settings."
-      );
-
-    },
-
-    {
-      enableHighAccuracy: true,
-      timeout: 10000
+}
+
+function closeModal() {
+  document.getElementById("modal").classList.add("hidden");
+}
+
+function openMap() {
+  const q = document.getElementById("mapSearch").value.trim();
+  if (!q) return toast("Enter a location first");
+  window.open("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q),"_blank");
+}
+
+function saveVisit() {
+  const date = document.getElementById("visitDate").value;
+  const notes = document.getElementById("visitNote").value;
+  if (!date || !notes) return toast("Enter date and visit notes");
+  const list = rows(DB.tasks);
+  list.push({name:"Daily Visit",date,notes});
+  save(DB.tasks,list);
+  logActivity("Saved daily visit plan");
+  toast("Visit plan saved");
+  navigate("visits");
+}
+
+function renderSettings() {
+  const colors = ["#2563eb","#0d9488","#7c3aed","#16a34a","#ea580c","#db2777"];
+  document.getElementById("content").innerHTML = `
+    <div class="welcome"><div><h1>Website Settings</h1><p>Customize your GHD Healthcare experience.</p></div></div>
+
+    <div class="panel">
+      <h3><i class="fa-solid fa-palette"></i> Appearance & Theme</h3>
+      <div class="switch-row"><div><b>Dark Mode</b><small>Switch between light and dark appearance</small></div>
+        <label class="switch"><input type="checkbox" ${settings.theme==="dark"?"checked":""} onchange="changeSetting('theme',this.checked?'dark':'light')"><span class="slider"></span></label>
+      </div>
+      <div class="switch-row"><div><b>Compact Sidebar</b><small>Make the sidebar smaller</small></div>
+        <label class="switch"><input type="checkbox" ${settings.compact?"checked":""} onchange="changeSetting('compact',this.checked)"><span class="slider"></span></label>
+      </div>
+      <p><b>Choose Website Color</b></p>
+      <div class="color-options">
+        ${colors.map(c=>`<button class="color-dot ${settings.color===c?"selected":""}" style="background:${c}" onclick="changeSetting('color','${c}')"></button>`).join("")}
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3><i class="fa-solid fa-user-gear"></i> Profile Settings</h3>
+      <div class="field"><label>Admin Name</label><input id="settingName" value="${escapeHTML(settings.name)}"></div>
+      <div class="field"><label>Mobile Number</label><input id="settingMobile" value="${escapeHTML(settings.mobile)}"></div>
+      <button class="primary-btn" onclick="saveProfile()">Save Profile</button>
+    </div>
+
+    <div class="panel">
+      <h3><i class="fa-solid fa-lock"></i> Security & Website Lock</h3>
+      <div class="field"><label>Change Demo Password</label><input type="password" id="newPassword" placeholder="Enter new password"></div>
+      <button class="primary-btn" onclick="changePassword()">Change Password</button>
+      <div class="switch-row"><div><b>Website Lock</b><small>Lock the app when you log out</small></div>
+        <label class="switch"><input type="checkbox" ${settings.lock?"checked":""} onchange="changeSetting('lock',this.checked)"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3><i class="fa-solid fa-bell"></i> Notifications</h3>
+      <div class="switch-row"><div><b>Notifications</b><small>Enable website notification preferences</small></div>
+        <label class="switch"><input type="checkbox" ${settings.notifications?"checked":""} onchange="changeSetting('notifications',this.checked)"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3><i class="fa-solid fa-sliders"></i> Dashboard Menu Manager</h3>
+      <p>Turn features ON or OFF. Dashboard and Settings will always remain available.</p>
+      ${modules.map(m=>`
+        <div class="switch-row">
+          <div><b>${m[1]}</b><small>${m[3]}</small></div>
+          <label class="switch">
+            <input type="checkbox" ${enabled.includes(m[0])?"checked":""} onchange="toggleFeature('${m[0]}',this.checked)">
+            <span class="slider"></span>
+          </label>
+        </div>`).join("")}
+    </div>
+
+    <div class="panel">
+      <h3><i class="fa-solid fa-language"></i> Language</h3>
+      <div class="field"><label>Website Language Preference</label>
+        <select id="languageSelect">
+          <option ${settings.language==="English"?"selected":""}>English</option>
+          <option ${settings.language==="Hindi"?"selected":""}>Hindi</option>
+        </select>
+      </div>
+      <button class="primary-btn" onclick="changeSetting('language',document.getElementById('languageSelect').value)">Save Language Preference</button>
+    </div>
+
+    <div class="panel">
+      <h3><i class="fa-solid fa-circle-info"></i> System Information</h3>
+      <p>GHD Healthcare CRM · Version 2.0</p>
+      <p>Data storage: This browser's local storage</p>
+      <button class="danger-btn" onclick="resetApp()">Reset All Website Data</button>
+    </div>
+  `;
+}
+
+function changeSetting(key,value) {
+  settings[key] = value;
+  save(DB.settings,settings);
+  applySettings();
+  if (key === "language") toast("Language preference saved");
+  else toast("Setting updated");
+  if (currentPage === "settings") renderSettings();
+}
+
+function toggleFeature(key,checked) {
+  enabled = checked ? [...enabled,key] : enabled.filter(x=>x!==key);
+  save(DB.features,enabled);
+  renderNav();
+  logActivity("Changed feature setting: " + key);
+  toast("Feature setting updated");
+}
+
+function saveProfile() {
+  settings.name = document.getElementById("settingName").value.trim() || "Admin";
+  settings.mobile = document.getElementById("settingMobile").value.trim();
+  save(DB.settings,settings);
+  document.getElementById("staffName").textContent = settings.name;
+  toast("Profile updated");
+}
+
+function changePassword() {
+  const pass = document.getElementById("newPassword").value;
+  if (pass.length < 6) return toast("Password must have at least 6 characters");
+  settings.password = pass;
+  save(DB.settings,settings);
+  logActivity("Changed demo password");
+  toast("Demo password changed");
+  document.getElementById("newPassword").value = "";
+}
+
+function renderBackup() {
+  document.getElementById("content").innerHTML = `
+    <div class="panel">
+      <h3>Backup & Restore</h3>
+      <p>Download a JSON backup of your CRM records.</p>
+      <button class="primary-btn" onclick="exportBackup()">Download Backup</button>
+      <hr>
+      <div class="field"><label>Restore Backup JSON</label><input type="file" id="backupFile" accept=".json"></div>
+      <button class="secondary-btn" onclick="importBackup()">Restore Backup</button>
+    </div>
+    <div class="panel">
+      <h3>Export Clinic Data</h3>
+      <button class="primary-btn" onclick="exportCSV()">Download Clinics CSV</button>
+    </div>`;
+}
+
+function exportBackup() {
+  const backup = {};
+  Object.values(DB).forEach(key => backup[key] = localStorage.getItem(key));
+  downloadFile("ghd-healthcare-backup.json",JSON.stringify(backup,null,2),"application/json");
+}
+
+function importBackup() {
+  const file = document.getElementById("backupFile").files[0];
+  if (!file) return toast("Choose a backup file");
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
+      if (!confirm("Restore backup? Current records may be replaced.")) return;
+      Object.values(DB).forEach(key => {
+        if (typeof data[key] === "string") localStorage.setItem(key,data[key]);
+      });
+      toast("Backup restored. Reloading...");
+      setTimeout(()=>location.reload(),1000);
+    } catch {
+      toast("Invalid backup file");
     }
+  };
+  reader.readAsText(file);
+}
 
-  );
+function downloadFile(name,data,type) {
+  const blob = new Blob([data],{type});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
-};
+function exportCSV() {
+  const data = rows(DB.clinics);
+  if (!data.length) return toast("No clinic data to export");
+  const keys = Object.keys(data[0]);
+  const csv = [keys.join(","),...data.map(row=>keys.map(k=>`"${String(row[k]??"").replace(/"/g,'""')}"`).join(","))].join("\n");
+  downloadFile("ghd-clinics.csv",csv,"text/csv;charset=utf-8");
+}
 
+function renderReports() {
+  const clinicCount = rows(DB.clinics).length;
+  const apptCount = rows(DB.appointments).length;
+  const staffCount = rows(DB.staff).length;
+  document.getElementById("content").innerHTML = `
+    <div class="welcome"><div><h1>Reports & Analytics</h1><p>Your CRM summary</p></div></div>
+    <div class="stats-grid">
+      ${stat("Clinics",clinicCount,"hospital")}
+      ${stat("Appointments",apptCount,"calendar-check")}
+      ${stat("Staff",staffCount,"users")}
+      ${stat("Tasks",rows(DB.tasks).length,"list-check")}
+    </div>
+    <div class="panel">
+      <h3>Export Reports</h3>
+      <button class="primary-btn" onclick="exportCSV()">Export Clinic CSV</button>
+      <button class="secondary-btn" onclick="exportBackup()">Full JSON Backup</button>
+    </div>`;
+}
 
-// ======================================
-// INITIALIZE
-// ======================================
+function renderActivity() {
+  document.getElementById("content").innerHTML = `
+    <div class="panel"><h3>Activity History</h3>
+    ${renderTable(rows(DB.activity),["action","date"])}
+    </div>`;
+}
 
-setupAreaFilter();
+function renderNotifications() {
+  document.getElementById("content").innerHTML = `
+    <div class="panel"><h3>Notifications</h3>
+    <p>${settings.notifications ? "Notifications preference is ON." : "Notifications preference is OFF."}</p>
+    <p>Appointment and follow-up reminders can be added in the next connected version.</p>
+    <button class="secondary-btn" onclick="navigate('settings')">Notification Settings</button>
+    </div>`;
+}
 
-renderCalendar();
+function resetApp() {
+  if (!confirm("This will permanently remove this browser's GHD CRM data. Continue?")) return;
+  Object.values(DB).forEach(key=>localStorage.removeItem(key));
+  localStorage.removeItem("ghd_logged_in");
+  toast("Local data cleared");
+  setTimeout(()=>location.reload(),700);
+}
 
-renderStats();
+applySettings();
+document.getElementById("loginScreen").classList.remove("hidden");
+document.getElementById("app").classList.add("hidden");
